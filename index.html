@@ -157,7 +157,7 @@ function cite(q){
 function quoteHTML(q){
   const b = book(q.bid);
   return `<div class="q" id="q-${q.qid}">
-    <div class="who">${badge(b.atype)} ${cite(q)}${q.checked ? ' <span class="pill" title="Checked by hand at its line in the book">checked</span>' : ""}${q.k < 2 ? ' <span class="pill" title="A weaker or less direct statement">weaker</span>' : ""}</div>
+    <div class="who">${badge(b.atype)} ${cite(q)}${b.btype && !["M","T"].includes(b.btype) ? ` <span class="pill">${esc(D.meta.btypes[b.btype] || "")}</span>` : ""}${q.checked ? ' <span class="pill" title="Checked by hand at its line in the book">checked</span>' : ""}${q.k < 2 ? ' <span class="pill" title="A weaker or less direct statement">weaker</span>' : ""}</div>
     <blockquote>${esc(q.text)}</blockquote>
     <div class="para">${esc(q.gist)}</div>
     ${q.img ? `<button class="btn ghost" style="margin-top:6px;padding:4px 10px;font-size:13px" data-img="${q.img}" data-qid="${q.qid}">See the page</button>` : ""}
@@ -184,10 +184,13 @@ $("#modal").addEventListener("click", e => { if(e.target.id === "modal") closeMo
 document.addEventListener("keydown", e => { if(e.key === "Escape") closeModal(); });
 
 // ---------- filters ----------
-const F = {who:"all", from:null, to:null, text:"", weak:false};
+const F = {who:"all", kind:"all", from:null, to:null, text:"", weak:false};
+const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 function passes(q){
   const b = book(q.bid);
   if(!F.weak && q.k < 2) return false;
+  if(F.kind === "MT" && !(b.btype === "M" || b.btype === "T")) return false;
+  if(F.kind !== "all" && F.kind !== "MT" && b.btype !== F.kind) return false;
   if(F.who === "banker" && b.atype !== "banker") return false;
   if(F.who === "academic" && b.atype !== "academic") return false;
   if(F.who === "other" && (b.atype === "banker" || b.atype === "academic")) return false;
@@ -203,6 +206,9 @@ function filterBar(onchange){
     <label>Who wrote it <select id="fwho">
       <option value="all">Everyone</option><option value="banker">Bankers</option>
       <option value="academic">Academics</option><option value="other">Officials, journalists, others</option></select></label>
+    <label>Kind of book <select id="fkind">
+      <option value="all">All books</option><option value="MT">Bank management and treatises</option>
+      ${Object.entries(D.meta.btypes).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
     <label>From <input id="ffrom" type="number" min="${y0}" max="${y1}" placeholder="${y0}" style="width:84px"></label>
     <label>to <input id="fto" type="number" min="${y0}" max="${y1}" placeholder="${y1}" style="width:84px"></label>
     <label><input id="ftext" type="search" placeholder="Search words or authors" style="width:200px"></label>
@@ -210,9 +216,9 @@ function filterBar(onchange){
     <span class="legend"><span><i style="background:var(--banker)"></i>Banker</span><span><i style="background:var(--academic)"></i>Academic</span><span><i style="background:var(--other)"></i>Other</span></span>
   </div>`;
   setTimeout(() => {
-    $("#fwho").value = F.who; if(F.from) $("#ffrom").value = F.from; if(F.to) $("#fto").value = F.to; $("#ftext").value = F.text; $("#fweak").checked = F.weak;
-    const upd = () => { F.who = $("#fwho").value; F.from = +$("#ffrom").value || null; F.to = +$("#fto").value || null; F.text = $("#ftext").value.trim(); F.weak = $("#fweak").checked; onchange(); };
-    ["fwho","ffrom","fto","fweak"].forEach(id => $("#"+id).onchange = upd); $("#ftext").oninput = upd;
+    $("#fwho").value = F.who; $("#fkind").value = F.kind; if(F.from) $("#ffrom").value = F.from; if(F.to) $("#fto").value = F.to; $("#ftext").value = F.text; $("#fweak").checked = F.weak;
+    const upd = () => { F.who = $("#fwho").value; F.kind = $("#fkind").value; F.from = +$("#ffrom").value || null; F.to = +$("#fto").value || null; F.text = $("#ftext").value.trim(); F.weak = $("#fweak").checked; onchange(); };
+    ["fwho","fkind","ffrom","fto","fweak"].forEach(id => $("#"+id).onchange = upd); $("#ftext").oninput = upd;
   });
   return html;
 }
@@ -312,7 +318,7 @@ function pageTopic(id){
       <p class="small">${qs.length} of ${all.length} quotes shown with the filters above. Open a position to read every quote, oldest first.</p>
       ${pos.map(p => { const c = countBy(p.qs); return `<details class="pos" id="p-${p.code}"><summary>
           <div><div class="plabel">${esc(p.label)}</div><div class="pdesc">${esc(p.desc)}</div></div>
-          <div class="counts">${p.qs.length} quotes, ${new Set(p.qs.map(q=>q.bid)).size} books<br>${c.banker} bankers · ${c.academic} academics · ${c.other} others${miniBar(c)}</div></summary>
+          <div class="counts">${pl(p.qs.length,"quote")}, ${pl(new Set(p.qs.map(q=>q.bid)).size,"book")}<br>${pl(c.banker,"banker")} · ${pl(c.academic,"academic")} · ${pl(c.other,"other")}${miniBar(c)}</div></summary>
           <div class="qlist">${p.qs.map(quoteHTML).join("") || '<p class="small">No quote with these filters.</p>'}</div></details>`; }).join("")}`;
     bindImgButtons($("#body"));
     bindTimeline($("#tlx"), qid => { const q = D.quoteIndex[qid]; const d = $("#p-" + q.position); d.open = true;
