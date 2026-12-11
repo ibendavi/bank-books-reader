@@ -71,6 +71,20 @@ table.lib th{position:sticky;top:52px;background:#f2f2f2;cursor:pointer}
 .era{border-left:3px solid var(--accent);padding:2px 0 2px 14px;margin:18px 0}
 .era h3{margin:0;font-size:20px}
 .pill{display:inline-block;background:#eee;border-radius:12px;padding:1px 9px;font-size:13px;margin:2px 4px 2px 0}
+.also{font-size:13px;color:#555;margin-top:4px}
+.chip{display:inline-block;border:1px solid #c9d3e3;border-radius:12px;padding:0 8px;margin:2px 3px 2px 0;font-size:13px;text-decoration:none;color:var(--accent)}
+.chip:hover{background:#eef3fb}
+.jump{margin:8px 0 4px;line-height:1.9}
+svg a text:hover{fill:var(--accent);text-decoration:underline}
+.mapwrap{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.mapside{flex:1;min-width:260px;max-width:380px;font-size:14px}
+.mapside .plist{max-height:430px;overflow:auto;border:1px solid #eee;padding:6px}
+.mapside .plist div{cursor:pointer;padding:1px 4px}
+.mapside .plist div.on{background:#fde7e7}
+.eras button{margin:0 4px 4px 0}
+.eras button.on{background:var(--accent);color:#fff}
+table.heat td{width:46px;height:18px;text-align:center;font-size:11px}
+table.heat td.lab{width:auto;text-align:right;padding-right:8px;font-size:13px;white-space:nowrap}
 .hidden{display:none}
 .muted{color:var(--ink2)}
 .toggle{font-size:13.5px}
@@ -154,12 +168,18 @@ function cite(q){
   const pg = q.printed_page ? ", p. " + esc(q.printed_page) : (q.page ? ", scan page " + q.page : "");
   return `${esc(b.author)} (${b.year || "n.d."}), <i>${esc(b.title)}</i>${pg}`;
 }
-function quoteHTML(q){
-  const b = book(q.bid);
-  return `<div class="q" id="q-${q.qid}">
+function posLink(code){
+  const p = D.posIndex[code]; if(!p) return "";
+  return `<a class="chip" href="#/topic/${p.topic}/${code}" title="${esc(D.topicIndex[p.topic].title)}">${esc(p.label)}</a>`;
+}
+function quoteHTML(q, cur){
+  const b = book(q.bid), here = cur || q.position;
+  const also = (q.labels || []).filter(c => c !== here);
+  return `<div class="q" id="q-${here}-${q.qid}">
     <div class="who">${badge(b.atype)} ${cite(q)}${b.btype && !["M","T"].includes(b.btype) ? ` <span class="pill">${esc(D.meta.btypes[b.btype] || "")}</span>` : ""}${q.checked ? ' <span class="pill" title="Checked by hand at its line in the book">checked</span>' : ""}${q.k < 2 ? ' <span class="pill" title="A weaker or less direct statement">weaker</span>' : ""}</div>
     <blockquote>${esc(q.text)}</blockquote>
     <div class="para">${esc(q.gist)}</div>
+    ${also.length ? `<div class="also">Also about: ${also.map(posLink).join(" ")}</div>` : ""}
     ${q.img ? `<button class="btn ghost" style="margin-top:6px;padding:4px 10px;font-size:13px" data-img="${q.img}" data-qid="${q.qid}">See the page</button>` : ""}
   </div>`;
 }
@@ -226,7 +246,7 @@ function filterBar(onchange){
 // ---------- timeline (SVG) ----------
 function timeline(rows, quotes, opts = {}){
   // rows: [{code,label}], quotes: list; one dot per quote at (year, row)
-  const W = Math.max(640, (opts.width || Math.min(1010, ($("#main").clientWidth || 1000) - 70))), L = 250, R = 16, rowH = 30, T = 26;
+  const W = Math.max(640, (opts.width || Math.min(1010, ($("#main").clientWidth || 1000) - 70))), L = 300, R = 16, rowH = 30, T = 26;
   const H = T + rows.length * rowH + 30;
   const y0 = opts.y0 ?? D.meta.year_min, y1 = opts.y1 ?? D.meta.year_max;
   const x = yr => L + (yr - y0) / (y1 - y0) * (W - L - R);
@@ -241,20 +261,22 @@ function timeline(rows, quotes, opts = {}){
     s += `<text x="${x(ev.year)+3}" y="${T-16}" font-size="10.5" fill="#0e3d7e">${esc(ev.short)}</text>`; }});
   rows.forEach((r, i) => {
     const yy = T + i * rowH + rowH / 2;
-    s += `<text x="${L-10}" y="${yy+4}" font-size="12.5" fill="#191919" text-anchor="end">${esc((r.short || r.label).length > 38 ? (r.short || r.label).slice(0,36) + "..." : (r.short || r.label))}</text>`;
+    const lab = r.label.length > 46 ? r.label.slice(0,44) + "..." : r.label;
+    const txt = `<text x="${L-10}" y="${yy+4}" font-size="12.5" fill="#191919" text-anchor="end"><title>${esc(r.label)}</title>${esc(lab)}</text>`;
+    s += opts.href ? `<a href="${opts.href(r)}">${txt}</a>` : txt;
     s += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#f0f0f0"/>`;
   });
   const idx = Object.fromEntries(rows.map((r, i) => [r.code, i]));
   const seen = {};
-  quotes.forEach(q => {
-    const b = book(q.bid); if(!b.year || b.year < y0 || b.year > y1 || !(q[opts.key || "position"] in idx)) return;
-    const i = idx[q[opts.key || "position"]];
+  quotes.forEach(q => { (opts.codes ? opts.codes(q) : [q[opts.key || "position"]]).forEach(code => {
+    const b = book(q.bid); if(!b.year || b.year < y0 || b.year > y1 || !(code in idx)) return;
+    const i = idx[code];
     const k = i + ":" + b.year; seen[k] = (seen[k] || 0) + 1;
     const jit = ((seen[k] - 1) % 5 - 2) * 4.5;
     const yy = T + i * rowH + rowH / 2 + jit;
     const col = `var(--${atClass(b.atype)})`;
-    s += `<circle cx="${x(b.year)}" cy="${yy}" r="5" fill="${col}" stroke="#fff" stroke-width="1.5" data-q="${q.qid}" style="cursor:pointer"/>`;
-  });
+    s += `<circle cx="${x(b.year)}" cy="${yy}" r="5" fill="${col}" stroke="#fff" stroke-width="1.5" data-q="${q.qid}" data-p="${code}" style="cursor:pointer"/>`;
+  }); });
   return s + `</svg>`;
 }
 function bindTimeline(root, onclick){
@@ -265,13 +287,13 @@ function bindTimeline(root, onclick){
       tip.style.display = "block"; };
     c.onmousemove = e => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + "px"; tip.style.top = (e.clientY + 14) + "px"; };
     c.onmouseleave = () => tip.style.display = "none";
-    c.onclick = () => { tip.style.display = "none"; onclick(c.dataset.q); };
+    c.onclick = () => { tip.style.display = "none"; onclick(c.dataset.q, c.dataset.p); };
   });
 }
 
 // ---------- pages ----------
 function setNav(cur){
-  const items = [["#/","Overview"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/library","The books"],["#/method","How this was built"]];
+  const items = [["#/","Overview"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/map","Map of ideas"],["#/library","The books"],["#/method","How this was built"]];
   $("#nav").innerHTML = items.map(([h, t]) => `<a href="${h}" class="${cur === h ? "on" : ""}">${t}</a>`).join("");
 }
 function countBy(qs){
@@ -293,42 +315,50 @@ function pageHome(){
       ${H.stats.map(s => `<div><div style="font-size:28px;font-family:var(--serif)">${esc(s.n)}</div><div class="small">${esc(s.label)}</div></div>`).join("")}
     </div></div>
     ${H.sections.map(s => `<h2>${esc(s.h)}</h2>${s.html}`).join("")}
-    <h2>The topics</h2><div class="grid">${D.topics.map(topicCard).join("")}</div>`;
+    <h2>The topics</h2><div class="grid">${D.topics.map(t => topicCard(t, false)).join("")}</div>`;
 }
-function topicCard(t){
-  const qs = D.quotes.filter(q => q.topic === t.id && passes(q)), c = countBy(qs);
-  return `<a class="card topiccard" href="#/topic/${t.id}"><h3>${esc(t.title)}</h3>
-    <div class="meta">${esc(t.question)}</div><div class="small" style="margin-top:8px">${qs.length} quotes from ${new Set(qs.map(q=>q.bid)).size} books ${miniBar(c)}</div></a>`;
+function inTopic(q, t){ return (q.labels || [q.position]).some(c => D.posIndex[c] && D.posIndex[c].topic === t.id); }
+function topicCard(t, withPos){
+  const qs = D.quotes.filter(q => inTopic(q, t) && passes(q)), c = countBy(qs);
+  const pos = withPos ? `<div class="jump small">${t.positions.map(p => { const n = qs.filter(q => (q.labels||[q.position]).includes(p.code)).length;
+      return `<a class="chip" href="#/topic/${t.id}/${p.code}">${esc(p.label)} (${n})</a>`; }).join(" ")}</div>` : "";
+  return `<div class="card topiccard"><h3><a href="#/topic/${t.id}">${esc(t.title)}</a></h3>
+    <div class="meta">${esc(t.question)}</div><div class="small" style="margin-top:8px">${qs.length} quotes from ${new Set(qs.map(q=>q.bid)).size} books ${miniBar(c)}</div>${pos}</div>`;
 }
 function pageTopics(){
   setNav("#/topics");
-  $("#main").innerHTML = `<h1>Topics</h1><p class="lead">Each topic is a question a banker answers when running a bank. Under each, the answers the books give, grouped into positions, with every source that takes the position.</p><div class="grid">${D.topics.map(topicCard).join("")}</div>`;
+  $("#main").innerHTML = `<h1>Topics</h1><p class="lead">Each topic is a question a banker answers when running a bank. Under each, the answers the books give, grouped into positions, with every source that takes the position. Click a topic, or a position to go straight to its quotes.</p><div class="grid">${D.topics.map(t => topicCard(t, true)).join("")}</div>`;
 }
-function pageTopic(id){
+function pageTopic(id, openCode){
   setNav("#/topics");
   const t = D.topics.find(x => x.id === id); if(!t){ pageTopics(); return; }
   const render = () => {
-    const all = D.quotes.filter(q => q.topic === id);
+    const all = D.quotes.filter(q => inTopic(q, t));
     const qs = all.filter(passes);
-    const pos = t.positions.map(p => ({...p, qs: qs.filter(q => q.position === p.code).sort((a,b) => (book(a.bid).year||0) - (book(b.bid).year||0))}));
+    const has = (q, c) => (q.labels || [q.position]).includes(c);
+    const pos = t.positions.map(p => ({...p, qs: qs.filter(q => has(q, p.code)).sort((a,b) => (book(a.bid).year||0) - (book(b.bid).year||0))}));
     $("#body").innerHTML = `
-      <h2>Over time</h2><p class="small">One dot per quote: its year and the position it takes. Hover for the gist, click to read it.</p>
-      <div class="tl" id="tlx">${timeline(t.positions, qs)}</div>
+      <h2>Over time</h2><p class="small">One dot per quote and position: a quote that states two positions has two dots. Hover for the gist, click to read it; click a position's name to open its quotes.</p>
+      <div class="tl" id="tlx">${timeline(t.positions, qs, {codes: q => (q.labels || [q.position]), href: r => `#/topic/${id}/${r.code}`})}</div>
       <h2>The positions and their sources</h2>
-      <p class="small">${qs.length} of ${all.length} quotes shown with the filters above. Open a position to read every quote, oldest first.</p>
+      <p class="small">${qs.length} of ${all.length} quotes shown with the filters above. A quote that states several positions is listed under each. Open a position to read every quote, oldest first.</p>
       ${pos.map(p => { const c = countBy(p.qs); return `<details class="pos" id="p-${p.code}"><summary>
           <div><div class="plabel">${esc(p.label)}</div><div class="pdesc">${esc(p.desc)}</div></div>
           <div class="counts">${pl(p.qs.length,"quote")}, ${pl(new Set(p.qs.map(q=>q.bid)).size,"book")}<br>${pl(c.banker,"banker")} · ${pl(c.academic,"academic")} · ${pl(c.other,"other")}${miniBar(c)}</div></summary>
-          <div class="qlist">${p.qs.map(quoteHTML).join("") || '<p class="small">No quote with these filters.</p>'}</div></details>`; }).join("")}`;
+          <div class="qlist">${p.qs.map(q => quoteHTML(q, p.code)).join("") || '<p class="small">No quote with these filters.</p>'}</div></details>`; }).join("")}`;
     bindImgButtons($("#body"));
-    bindTimeline($("#tlx"), qid => { const q = D.quoteIndex[qid]; const d = $("#p-" + q.position); d.open = true;
-      const el = $("#q-" + qid); el.scrollIntoView({behavior:"smooth", block:"center"}); el.style.background = "var(--hl)"; setTimeout(() => el.style.background = "", 2200); });
+    bindTimeline($("#tlx"), (qid, code) => { const d = $("#p-" + code); d.open = true;
+      const el = $(`#q-${code}-${qid}`); el.scrollIntoView({behavior:"smooth", block:"center"}); el.style.background = "var(--hl)"; setTimeout(() => el.style.background = "", 2200); });
+    if(PENDING){ const {qid, code} = PENDING; PENDING = null; openCode = null; const d = $("#p-" + code);
+      if(d){ d.open = true; setTimeout(() => { const el = $(`#q-${code}-${qid}`); if(el){ el.scrollIntoView({block:"center"}); el.style.background = "var(--hl)"; setTimeout(() => el.style.background = "", 2200); } }, 30); } }
+    if(openCode){ const d = $("#p-" + openCode); if(d){ d.open = true; setTimeout(() => d.scrollIntoView({block:"start"}), 30); } openCode = null; }
   };
   const hasModel = !!(t.frame_model && t.frame_model.trim());
   $("#main").innerHTML = `<p class="small"><a href="#/topics">Topics</a></p><h1>${esc(t.title)}</h1>
     <p class="lead">${esc(t.question)}</p>
     <div class="frame" id="frame">${t.frame_light}</div>
     ${hasModel ? `<p class="toggle"><a href="#" id="tmodel">Show how the model reads this topic</a></p><div class="frame model hidden" id="fmodel">${t.frame_model}</div>` : ""}
+    <div class="jump"><span class="small">Go to the quotes:</span> ${t.positions.map(p => `<a class="chip" href="#/topic/${t.id}/${p.code}">${esc(p.label)}</a>`).join(" ")}</div>
     ${t.summary ? `<h2>What the books say</h2><div style="max-width:860px">${t.summary}</div>` : ""}
     ${filterBar(render)}<div id="body"></div>`;
   if(hasModel) $("#tmodel").onclick = e => { e.preventDefault(); $("#fmodel").classList.toggle("hidden"); };
@@ -347,12 +377,13 @@ function pageTimeline(){
   setNav("#/timeline");
   const render = () => {
     const qs = D.quotes.filter(passes);
-    const rows = D.topics.map(t => ({code:t.id, label:t.title, short:t.short || t.title}));
-    $("#body").innerHTML = `<div class="tl" id="tlx">${timeline(rows, qs, {key:"topic"})}</div>
+    const rows = D.topics.map(t => ({code:t.id, label:t.title}));
+    const topicsOf = q => [...new Set((q.labels || [q.position]).map(c => D.posIndex[c]?.topic).filter(Boolean))];
+    $("#body").innerHTML = `<div class="tl" id="tlx">${timeline(rows, qs, {codes: topicsOf, href: r => "#/topic/" + r.code})}</div>
       <h2>Quotes by decade</h2>${decadeTable(qs)}`;
-    bindTimeline($("#tlx"), qid => { const q = D.quoteIndex[qid]; location.hash = "#/topic/" + q.topic; setTimeout(() => { const d = $("#p-" + q.position); if(d){ d.open = true; $("#q-" + qid)?.scrollIntoView({block:"center"}); } }, 50); });
+    bindTimeline($("#tlx"), (qid, tid) => goQuote(qid, tid));
   };
-  $("#main").innerHTML = `<h1>Timeline</h1><p class="lead">Every quote on the site by year and topic. Dashed lines mark events that changed banking.</p>${filterBar(render)}<div id="body"></div>`;
+  $("#main").innerHTML = `<h1>Timeline</h1><p class="lead">Every quote on the site by year and topic; a quote that touches two topics appears in both rows. Click a topic's name to open it, or a dot to read the quote. Dashed lines mark events that changed banking.</p>${filterBar(render)}<div id="body"></div>`;
   render();
 }
 function decadeTable(qs){
@@ -378,17 +409,80 @@ function pageLibrary(){
   $("#main").innerHTML = `<h1>The books</h1><p class="lead">Every book quoted on the site, with what we know about its author.</p>${filterBar(render)}<div id="body"></div>`;
   render();
 }
+
+let PENDING = null;
+function goQuote(qid, tid){
+  const q = D.quoteIndex[qid];
+  const code = (q.labels || [q.position]).find(c => D.posIndex[c]?.topic === tid) || q.position;
+  PENDING = {qid, code}; if(q.k < 2) F.weak = true;
+  location.hash = `#/topic/${D.posIndex[code].topic}/${code}`;
+}
+const ERAS = [[0,1862,"to 1862"],[1863,1913,"1863-1913"],[1914,1933,"1914-1933"],[1934,1957,"1934-1957"],[1958,1979,"1958-1979"],[1980,2100,"1980 on"]];
+const eraOf = y => y ? ERAS.findIndex(e => y >= e[0] && y <= e[1]) : -1;
+const M = {era: -1, pos: null};
+function pageMap(){
+  setNav("#/map");
+  const S = 600, pad = 14, X = v => pad + v * (S - 2 * pad), Y = v => pad + (1 - v) * (S - 2 * pad);
+  const render = () => {
+    const qs = D.quotes.filter(q => q.xy && passes(q));
+    const has = (q, c) => (q.labels || [q.position]).includes(c);
+    // landmarks: where each topic's quotes sit, on average
+    const lm = D.topics.map(t => { const g = qs.filter(q => q.topic === t.id); if(g.length < 10) return "";
+      const cx = g.reduce((a, q) => a + q.xy[0], 0) / g.length, cy = g.reduce((a, q) => a + q.xy[1], 0) / g.length;
+      return `<a href="#/topic/${t.id}"><text x="${X(cx)}" y="${Y(cy)}" font-size="13" font-weight="600" fill="#555" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(t.short)}</text></a>`; }).join("");
+    let dots = "";
+    qs.forEach(q => { const e = eraOf(book(q.bid).year), inEra = M.era < 0 || e === M.era, hit = M.pos && has(q, M.pos);
+      if(!inEra && !hit) dots += `<circle cx="${X(q.xy[0])}" cy="${Y(q.xy[1])}" r="2" fill="#e3e3e3"/>`; });
+    qs.forEach(q => { const e = eraOf(book(q.bid).year), inEra = M.era < 0 || e === M.era, hit = M.pos && has(q, M.pos);
+      if(inEra && !hit) dots += `<circle cx="${X(q.xy[0])}" cy="${Y(q.xy[1])}" r="2.6" fill="${M.pos ? "#b8c4d6" : "#4a6fa5"}" data-q="${q.qid}" style="cursor:pointer"/>`; });
+    qs.forEach(q => { const e = eraOf(book(q.bid).year), inEra = M.era < 0 || e === M.era, hit = M.pos && has(q, M.pos);
+      if(hit) dots += `<circle cx="${X(q.xy[0])}" cy="${Y(q.xy[1])}" r="${inEra ? 4 : 2.6}" fill="${inEra ? "#d62728" : "#f0a8a8"}" stroke="#fff" stroke-width="0.8" data-q="${q.qid}" data-p="${M.pos}" style="cursor:pointer"/>`; });
+    // path of the selected position: the average place of its quotes in each period
+    let path = "";
+    if(M.pos){ const pts = ERAS.map((e, i) => { const g = qs.filter(q => has(q, M.pos) && eraOf(book(q.bid).year) === i);
+        return g.length >= 4 ? {i, n: g.length, x: g.reduce((a, q) => a + q.xy[0], 0) / g.length, y: g.reduce((a, q) => a + q.xy[1], 0) / g.length} : null; }).filter(Boolean);
+      for(let k = 1; k < pts.length; k++) path += `<line x1="${X(pts[k-1].x)}" y1="${Y(pts[k-1].y)}" x2="${X(pts[k].x)}" y2="${Y(pts[k].y)}" stroke="#222" stroke-width="2" marker-end="url(#arr)"/>`;
+      pts.forEach((t, k) => path += `<circle cx="${X(t.x)}" cy="${Y(t.y)}" r="5" fill="#222"/><text x="${X(t.x) + (k % 2 ? -8 : 8)}" y="${Y(t.y) + (k % 2 ? 14 : -6)}" text-anchor="${k % 2 ? "end" : "start"}" font-size="12" fill="#222" stroke="#fff" stroke-width="3" paint-order="stroke">${ERAS[t.i][2]} (${t.n})</text>`); }
+    const svg = `<svg width="${S}" height="${S}" style="border:1px solid #eee;background:#fff" role="img" aria-label="Map of ideas">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#222"/></marker></defs>
+      ${dots}${lm}${path}</svg>`;
+    const side = `<div class="eras small"><b>Period</b><br>${[["All", -1], ...ERAS.map((e, i) => [e[2], i])].map(([l, i]) => `<button class="btn ghost ${M.era === i ? "on" : ""}" data-era="${i}">${l}</button>`).join("")}</div>
+      <p class="small"><b>Idea</b> (click to show its quotes in red and its path across the periods; click again to clear)</p>
+      <div class="plist">${D.topics.map(t => `<div style="cursor:default;font-weight:600;margin-top:6px">${esc(t.short)}</div>` + t.positions.filter(p => !p.code.endsWith("_X")).map(p => {
+          const n = qs.filter(q => has(q, p.code)).length; return `<div data-pos="${p.code}" class="${M.pos === p.code ? "on" : ""}">${esc(p.label)} <span class="muted">(${n})</span></div>`; }).join("")).join("")}</div>`;
+    // heat table: share of each period's quotes that state each idea
+    const eraN = ERAS.map((e, i) => qs.filter(q => eraOf(book(q.bid).year) === i).length);
+    const rowsH = D.topics.map(t => `<tr><td class="lab" style="font-weight:600;text-align:left" colspan="${ERAS.length + 1}"><a href="#/topic/${t.id}">${esc(t.title)}</a></td></tr>` +
+      t.positions.filter(p => !p.code.endsWith("_X")).map(p => {
+        const sh = ERAS.map((e, i) => eraN[i] ? qs.filter(q => has(q, p.code) && eraOf(book(q.bid).year) === i).length / eraN[i] : 0), mx = Math.max(...sh) || 1;
+        return `<tr><td class="lab"><a href="#/topic/${t.id}/${p.code}">${esc(p.label)}</a></td>${sh.map((v, i) => `<td data-era="${i}" data-pos="${p.code}" style="cursor:pointer;background:rgba(14,61,126,${(0.08 + 0.85 * v / mx).toFixed(2)});color:${v / mx > 0.55 ? "#fff" : "#222"}" title="${(100 * v).toFixed(1)}% of the quotes of ${ERAS[i][2]}">${v ? (100 * v).toFixed(1) : ""}</td>`).join("")}</tr>`; }).join("")).join("");
+    $("#body").innerHTML = `<div class="mapwrap"><div>${svg}</div><div class="mapside">${side}</div></div>
+      <h2>How often each idea is stated, period by period</h2>
+      <p class="small">Each cell is the share of the period's quotes (in percent) that state the idea; a quote that states two ideas counts in both rows. Shading is relative to the row's highest period, so each row shows when that idea was most common. Click a cell to show the idea and the period on the map.</p>
+      <table class="heat"><tr><td class="lab"></td>${ERAS.map((e, i) => `<td class="small"><b>${e[2]}</b><br>${eraN[i]}</td>`).join("")}</tr>${rowsH}</table>`;
+    $("#body").querySelectorAll("[data-era]").forEach(b => b.onclick = () => { M.era = +b.dataset.era; if(b.dataset.pos) M.pos = b.dataset.pos; render(); if(b.dataset.pos) window.scrollTo({top: 0, behavior: "smooth"}); });
+    $("#body").querySelectorAll(".plist [data-pos]").forEach(b => b.onclick = () => { M.pos = M.pos === b.dataset.pos ? null : b.dataset.pos; render(); });
+    bindTimeline($("#body"), (qid, code) => goQuote(qid, code ? D.posIndex[code].topic : D.quoteIndex[qid].topic));
+  };
+  $("#main").innerHTML = `<h1>Map of ideas</h1>
+    <p class="lead">Every quote placed on one map: quotes that say similar things sit close together. Pick a period to see where the books of that period stand, and pick an idea to see its quotes and how its average place moves from period to period.</p>
+    <p class="small">How the map is made: a language model turns each quote into a list of numbers that describes its meaning (an embedding), and the quotes are laid out in two dimensions so that similar quotes are near each other (UMAP). The axes have no meaning of their own; the topic names mark where each topic's quotes sit on average. Old and new books use different words for the same idea, so part of the distance between periods is language, not ideas: a quote's ten nearest neighbors come from its own period 35% of the time, against 20% by chance (and from its own topic 51% of the time, against 14%). The ideas in the list and the table come from the second reading of each quote, which records every position it states.</p>
+    ${filterBar(render)}<div id="body"></div>`;
+  F.weak = F.weak; render();
+}
 function pageMethod(){ setNav("#/method"); $("#main").innerHTML = `<h1>How this was built</h1>${D.method}`; }
 
 function route(){
   const h = location.hash || "#/"; window.scrollTo(0, 0);
-  const m = h.match(/^#\/topic\/([\w-]+)/);
-  if(m) return pageTopic(m[1]);
-  ({"#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
+  const m = h.match(/^#\/topic\/([\w-]+)(?:\/(\w+))?/);
+  if(m) return pageTopic(m[1], m[2]);
+  ({"#/map":pageMap, "#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
 }
 function start(){
   D.bookIndex = Object.fromEntries(D.books.map(b => [b.bid, b]));
   D.quoteIndex = Object.fromEntries(D.quotes.map(q => [q.qid, q]));
+  D.topicIndex = Object.fromEntries(D.topics.map(t => [t.id, t]));
+  D.posIndex = {}; D.topics.forEach(t => t.positions.forEach(p => D.posIndex[p.code] = {topic: t.id, label: p.label}));
   $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
   addEventListener("hashchange", route); route();
 }
