@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>How Bankers Run a Bank</title>
+<style>
+:root{
+  --bg:#f9f9f9; --surface:#ffffff; --ink:#191919; --ink2:#666666; --line:#e3e3e3;
+  --banker:#257de0; --academic:#f47230; --other:#9a9a9a; --accent:#0e3d7e; --hl:#fff3c4;
+  --serif: Georgia, "Times New Roman", serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5}
+a{color:var(--accent)}
+#login{max-width:420px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:32px}
+#login h1{font-family:var(--serif);font-weight:normal;margin:0 0 8px}
+#login input{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:6px;margin:14px 0}
+#login button,.btn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+#err{color:#c0392b;min-height:1.4em}
+header{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:10px 24px}
+header .brand{font-family:var(--serif);font-size:20px;text-decoration:none;color:var(--ink)}
+nav a{margin-right:14px;text-decoration:none;color:var(--ink2);font-size:15px}
+nav a.on{color:var(--ink);border-bottom:2px solid var(--accent)}
+main{max-width:1060px;margin:0 auto;padding:24px}
+h1,h2,h3{font-family:var(--serif);font-weight:normal}
+h1{font-size:32px;margin:8px 0 12px}
+h2{font-size:24px;margin:28px 0 8px}
+.lead{font-size:18px;color:#333;max-width:820px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h3{margin:0 0 6px;font-size:19px}
+.card .meta{color:var(--ink2);font-size:14px}
+.topiccard{text-decoration:none;color:inherit;display:block}
+.topiccard:hover{border-color:var(--accent)}
+.frame{background:#eef4fc;border-left:4px solid var(--banker);padding:12px 16px;border-radius:6px;max-width:860px}
+.frame.model{background:#f3f0fc;border-left-color:#6a4ce2}
+.pos{margin:14px 0;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.pos > summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;gap:14px;align-items:flex-start}
+.pos > summary::-webkit-details-marker{display:none}
+.pos .plabel{font-weight:600;font-size:17px}
+.pos .pdesc{color:var(--ink2);font-size:14.5px}
+.pos .counts{margin-left:auto;white-space:nowrap;font-size:14px;color:var(--ink2);text-align:right}
+.bar{display:flex;height:8px;width:120px;border-radius:4px;overflow:hidden;background:#eee;margin-top:4px;gap:2px}
+.bar span{display:block;height:100%}
+.qlist{padding:0 16px 10px}
+.q{border-top:1px solid var(--line);padding:12px 0}
+.q .who{font-size:14px;color:var(--ink2)}
+.q blockquote{font-family:var(--serif);font-size:16.5px;margin:6px 0;padding:0 0 0 12px;border-left:3px solid var(--line)}
+.q .para{font-size:14px;color:#444}
+.badge{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;color:#fff;vertical-align:1px}
+.b-banker{background:var(--banker)} .b-academic{background:var(--academic)} .b-other{background:var(--other)}
+.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:12px 0;font-size:14px}
+.filters select,.filters input{padding:6px 8px;border:1px solid #bbb;border-radius:6px;font-size:14px}
+.legend{display:flex;gap:16px;font-size:13.5px;color:var(--ink2);align-items:center;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
+.tl{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 8px 4px;overflow-x:auto}
+.tl svg{display:block}
+#tip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:13px;padding:8px 10px;border-radius:6px;max-width:360px;display:none;z-index:20;line-height:1.35}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:30;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 10px}
+#modal .box{background:#fff;border-radius:10px;max-width:900px;width:100%;padding:16px}
+#modal img{width:100%;border:1px solid var(--line)}
+#modal .bar2{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+table.lib{border-collapse:collapse;width:100%;font-size:14px;background:var(--surface)}
+table.lib th,table.lib td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.lib th{position:sticky;top:52px;background:#f2f2f2;cursor:pointer}
+.small{font-size:13.5px;color:var(--ink2)}
+.era{border-left:3px solid var(--accent);padding:2px 0 2px 14px;margin:18px 0}
+.era h3{margin:0;font-size:20px}
+.pill{display:inline-block;background:#eee;border-radius:12px;padding:1px 9px;font-size:13px;margin:2px 4px 2px 0}
+.hidden{display:none}
+.muted{color:var(--ink2)}
+.toggle{font-size:13.5px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>How Bankers Run a Bank</h1>
+  <p class="muted">Two centuries of banking books in their own words. Private site; enter the password.</p>
+  <form id="lf"><input id="pw" type="password" autocomplete="current-password" placeholder="Password" autofocus>
+  <button type="submit">Enter</button></form>
+  <div id="err"></div>
+</div>
+<div id="app" class="hidden">
+  <header><div class="wrap">
+    <a class="brand" href="#/">How Bankers Run a Bank</a>
+    <nav id="nav"></nav>
+  </div></header>
+  <main id="main"></main>
+</div>
+<div id="tip"></div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<script>
+"use strict";
+const ITER = 310000;
+let KEY = null, D = null;
+const imgCache = new Map();
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function deriveKey(pw, salt){
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2", salt, iterations:ITER, hash:"SHA-256"}, base,
+    {name:"AES-GCM", length:256}, true, ["decrypt"]);
+}
+async function decryptBuf(buf){            // layout: 12-byte IV, then ciphertext+tag
+  const u = new Uint8Array(buf);
+  return crypto.subtle.decrypt({name:"AES-GCM", iv:u.slice(0,12)}, KEY, u.slice(12));
+}
+async function loadData(){
+  const r = await fetch("data.bin", {cache:"no-cache"});
+  const plain = await decryptBuf(await r.arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function unlock(pw){
+  const meta = await (await fetch("meta.json", {cache:"no-cache"})).json();
+  KEY = await deriveKey(pw, b64(meta.salt));
+  D = await loadData();
+  const raw = await crypto.subtle.exportKey("raw", KEY);
+  sessionStorage.setItem("k", btoa(String.fromCharCode(...new Uint8Array(raw))));
+}
+async function tryStored(){
+  const k = sessionStorage.getItem("k"); if(!k) return false;
+  try{
+    KEY = await crypto.subtle.importKey("raw", b64(k), {name:"AES-GCM"}, true, ["decrypt"]);
+    D = await loadData(); return true;
+  }catch(e){ sessionStorage.removeItem("k"); return false; }
+}
+$("#lf").addEventListener("submit", async e => {
+  e.preventDefault(); $("#err").textContent = "Checking...";
+  try{ await unlock($("#pw").value); start(); }
+  catch(err){ $("#err").textContent = "Wrong password."; }
+});
+async function imgURL(id){
+  if(imgCache.has(id)) return imgCache.get(id);
+  const r = await fetch("img/" + id + ".bin");
+  const plain = await decryptBuf(await r.arrayBuffer());
+  const url = URL.createObjectURL(new Blob([plain], {type:"image/jpeg"}));
+  imgCache.set(id, url); return url;
+}
+
+// ---------- helpers on the data ----------
+const book = bid => D.bookIndex[bid];
+const atClass = a => a === "banker" ? "banker" : (a === "academic" ? "academic" : "other");
+const atLabel = a => ({banker:"Banker", academic:"Academic", government:"Government", journalist:"Journalist",
+                      consultant:"Consultant", other:"Other", unknown:"Unknown"}[a] || "Unknown");
+function badge(a){ return `<span class="badge b-${atClass(a)}">${atLabel(a)}</span>`; }
+function cite(q){
+  const b = book(q.bid);
+  const pg = q.printed_page ? ", p. " + esc(q.printed_page) : (q.page ? ", scan page " + q.page : "");
+  return `${esc(b.author)} (${b.year || "n.d."}), <i>${esc(b.title)}</i>${pg}`;
+}
+function quoteHTML(q){
+  const b = book(q.bid);
+  return `<div class="q" id="q-${q.qid}">
+    <div class="who">${badge(b.atype)} ${cite(q)}${q.checked ? ' <span class="pill" title="Checked by hand at its line in the book">checked</span>' : ""}${q.k < 2 ? ' <span class="pill" title="A weaker or less direct statement">weaker</span>' : ""}</div>
+    <blockquote>${esc(q.text)}</blockquote>
+    <div class="para">${esc(q.gist)}</div>
+    ${q.img ? `<button class="btn ghost" style="margin-top:6px;padding:4px 10px;font-size:13px" data-img="${q.img}" data-qid="${q.qid}">See the page</button>` : ""}
+  </div>`;
+}
+function bindImgButtons(root){
+  root.querySelectorAll("[data-img]").forEach(btn => btn.onclick = () => openPage(btn.dataset.qid));
+}
+async function openPage(qid){
+  const q = D.quoteIndex[qid], b = book(q.bid);
+  const box = $("#mbox");
+  box.innerHTML = `<div class="bar2"><b style="flex:1">${cite(q)}</b>
+     <button class="btn ghost" id="mcrop">Passage</button><button class="btn ghost" id="mfull">Whole page</button>
+     <button class="btn" id="mclose">Close</button></div><div id="mimg" class="muted">Loading the page...</div>
+     <p class="small">The highlighted passage is the quote. Scans of the original book; the page number above is the printed page where it could be read, otherwise the page of the scan.</p>`;
+  $("#modal").style.display = "flex";
+  const show = async which => { const url = await imgURL(q.img + (which === "full" ? "_page" : "_crop"));
+    $("#mimg").innerHTML = `<img src="${url}" alt="Page from ${esc(b.title)}">`; };
+  $("#mcrop").onclick = () => show("crop"); $("#mfull").onclick = () => show("full");
+  $("#mclose").onclick = closeModal; show("crop");
+}
+function closeModal(){ $("#modal").style.display = "none"; }
+$("#modal").addEventListener("click", e => { if(e.target.id === "modal") closeModal(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape") closeModal(); });
+
+// ---------- filters ----------
+const F = {who:"all", from:null, to:null, text:"", weak:false};
+function passes(q){
+  const b = book(q.bid);
+  if(!F.weak && q.k < 2) return false;
+  if(F.who === "banker" && b.atype !== "banker") return false;
+  if(F.who === "academic" && b.atype !== "academic") return false;
+  if(F.who === "other" && (b.atype === "banker" || b.atype === "academic")) return false;
+  if(F.from && (b.year || 0) < F.from) return false;
+  if(F.to && (b.year || 9999) > F.to) return false;
+  if(F.text){ const t = F.text.toLowerCase();
+    if(!(q.text.toLowerCase().includes(t) || (b.author + " " + b.title).toLowerCase().includes(t) || (q.gist||"").toLowerCase().includes(t))) return false; }
+  return true;
+}
+function filterBar(onchange){
+  const y0 = D.meta.year_min, y1 = D.meta.year_max;
+  const html = `<div class="filters">
+    <label>Who wrote it <select id="fwho">
+      <option value="all">Everyone</option><option value="banker">Bankers</option>
+      <option value="academic">Academics</option><option value="other">Officials, journalists, others</option></select></label>
+    <label>From <input id="ffrom" type="number" min="${y0}" max="${y1}" placeholder="${y0}" style="width:84px"></label>
+    <label>to <input id="fto" type="number" min="${y0}" max="${y1}" placeholder="${y1}" style="width:84px"></label>
+    <label><input id="ftext" type="search" placeholder="Search words or authors" style="width:200px"></label>
+    <label><input id="fweak" type="checkbox"> Include weaker quotes</label>
+    <span class="legend"><span><i style="background:var(--banker)"></i>Banker</span><span><i style="background:var(--academic)"></i>Academic</span><span><i style="background:var(--other)"></i>Other</span></span>
+  </div>`;
+  setTimeout(() => {
+    $("#fwho").value = F.who; if(F.from) $("#ffrom").value = F.from; if(F.to) $("#fto").value = F.to; $("#ftext").value = F.text; $("#fweak").checked = F.weak;
+    const upd = () => { F.who = $("#fwho").value; F.from = +$("#ffrom").value || null; F.to = +$("#fto").value || null; F.text = $("#ftext").value.trim(); F.weak = $("#fweak").checked; onchange(); };
+    ["fwho","ffrom","fto","fweak"].forEach(id => $("#"+id).onchange = upd); $("#ftext").oninput = upd;
+  });
+  return html;
+}
+
+// ---------- timeline (SVG) ----------
+function timeline(rows, quotes, opts = {}){
+  // rows: [{code,label}], quotes: list; one dot per quote at (year, row)
+  const W = Math.max(640, (opts.width || Math.min(1010, ($("#main").clientWidth || 1000) - 70))), L = 250, R = 16, rowH = 30, T = 26;
+  const H = T + rows.length * rowH + 30;
+  const y0 = opts.y0 ?? D.meta.year_min, y1 = opts.y1 ?? D.meta.year_max;
+  const x = yr => L + (yr - y0) / (y1 - y0) * (W - L - R);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Timeline of quotes">`;
+  const step = (y1 - y0) > 120 ? 25 : 10;
+  for(let t = Math.ceil(y0 / step) * step; t <= y1; t += step){
+    s += `<line x1="${x(t)}" x2="${x(t)}" y1="${T-6}" y2="${H-24}" stroke="#eee"/>`;
+    s += `<text x="${x(t)}" y="${H-8}" font-size="12" fill="#666" text-anchor="middle">${t}</text>`;
+  }
+  (D.meta.events || []).forEach(ev => { if(ev.year >= y0 && ev.year <= y1){
+    s += `<line x1="${x(ev.year)}" x2="${x(ev.year)}" y1="${T-14}" y2="${H-24}" stroke="#0e3d7e" stroke-dasharray="3,3" stroke-width="1"/>`;
+    s += `<text x="${x(ev.year)+3}" y="${T-16}" font-size="10.5" fill="#0e3d7e">${esc(ev.short)}</text>`; }});
+  rows.forEach((r, i) => {
+    const yy = T + i * rowH + rowH / 2;
+    s += `<text x="${L-10}" y="${yy+4}" font-size="12.5" fill="#191919" text-anchor="end">${esc((r.short || r.label).length > 38 ? (r.short || r.label).slice(0,36) + "..." : (r.short || r.label))}</text>`;
+    s += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#f0f0f0"/>`;
+  });
+  const idx = Object.fromEntries(rows.map((r, i) => [r.code, i]));
+  const seen = {};
+  quotes.forEach(q => {
+    const b = book(q.bid); if(!b.year || b.year < y0 || b.year > y1 || !(q[opts.key || "position"] in idx)) return;
+    const i = idx[q[opts.key || "position"]];
+    const k = i + ":" + b.year; seen[k] = (seen[k] || 0) + 1;
+    const jit = ((seen[k] - 1) % 5 - 2) * 4.5;
+    const yy = T + i * rowH + rowH / 2 + jit;
+    const col = `var(--${atClass(b.atype)})`;
+    s += `<circle cx="${x(b.year)}" cy="${yy}" r="5" fill="${col}" stroke="#fff" stroke-width="1.5" data-q="${q.qid}" style="cursor:pointer"/>`;
+  });
+  return s + `</svg>`;
+}
+function bindTimeline(root, onclick){
+  const tip = $("#tip");
+  root.querySelectorAll("circle[data-q]").forEach(c => {
+    c.onmouseenter = e => { const q = D.quoteIndex[c.dataset.q], b = book(q.bid);
+      tip.innerHTML = `<b>${esc(b.author)} (${b.year})</b> · ${atLabel(b.atype)}<br><i>${esc(b.title)}</i><br>${esc(q.gist)}`;
+      tip.style.display = "block"; };
+    c.onmousemove = e => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + "px"; tip.style.top = (e.clientY + 14) + "px"; };
+    c.onmouseleave = () => tip.style.display = "none";
+    c.onclick = () => { tip.style.display = "none"; onclick(c.dataset.q); };
+  });
+}
+
+// ---------- pages ----------
+function setNav(cur){
+  const items = [["#/","Overview"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/library","The books"],["#/method","How this was built"]];
+  $("#nav").innerHTML = items.map(([h, t]) => `<a href="${h}" class="${cur === h ? "on" : ""}">${t}</a>`).join("");
+}
+function countBy(qs){
+  const c = {banker:0, academic:0, other:0};
+  qs.forEach(q => c[atClass(book(q.bid).atype)]++); return c;
+}
+function miniBar(c){
+  const n = c.banker + c.academic + c.other || 1;
+  return `<div class="bar" title="${c.banker} by bankers, ${c.academic} by academics, ${c.other} by others">
+    <span style="width:${c.banker/n*100}%;background:var(--banker)"></span>
+    <span style="width:${c.academic/n*100}%;background:var(--academic)"></span>
+    <span style="width:${c.other/n*100}%;background:var(--other)"></span></div>`;
+}
+function pageHome(){
+  setNav("#/");
+  const H = D.home;
+  $("#main").innerHTML = `<h1>${esc(H.title)}</h1><p class="lead">${H.lead}</p>
+    <div class="card" style="margin:16px 0"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">
+      ${H.stats.map(s => `<div><div style="font-size:28px;font-family:var(--serif)">${esc(s.n)}</div><div class="small">${esc(s.label)}</div></div>`).join("")}
+    </div></div>
+    ${H.sections.map(s => `<h2>${esc(s.h)}</h2>${s.html}`).join("")}
+    <h2>The topics</h2><div class="grid">${D.topics.map(topicCard).join("")}</div>`;
+}
+function topicCard(t){
+  const qs = D.quotes.filter(q => q.topic === t.id && passes(q)), c = countBy(qs);
+  return `<a class="card topiccard" href="#/topic/${t.id}"><h3>${esc(t.title)}</h3>
+    <div class="meta">${esc(t.question)}</div><div class="small" style="margin-top:8px">${qs.length} quotes from ${new Set(qs.map(q=>q.bid)).size} books ${miniBar(c)}</div></a>`;
+}
+function pageTopics(){
+  setNav("#/topics");
+  $("#main").innerHTML = `<h1>Topics</h1><p class="lead">Each topic is a question a banker answers when running a bank. Under each, the answers the books give, grouped into positions, with every source that takes the position.</p><div class="grid">${D.topics.map(topicCard).join("")}</div>`;
+}
+function pageTopic(id){
+  setNav("#/topics");
+  const t = D.topics.find(x => x.id === id); if(!t){ pageTopics(); return; }
+  const render = () => {
+    const all = D.quotes.filter(q => q.topic === id);
+    const qs = all.filter(passes);
+    const pos = t.positions.map(p => ({...p, qs: qs.filter(q => q.position === p.code).sort((a,b) => (book(a.bid).year||0) - (book(b.bid).year||0))}));
+    $("#body").innerHTML = `
+      <h2>Over time</h2><p class="small">One dot per quote: its year and the position it takes. Hover for the gist, click to read it.</p>
+      <div class="tl" id="tlx">${timeline(t.positions, qs)}</div>
+      <h2>The positions and their sources</h2>
+      <p class="small">${qs.length} of ${all.length} quotes shown with the filters above. Open a position to read every quote, oldest first.</p>
+      ${pos.map(p => { const c = countBy(p.qs); return `<details class="pos" id="p-${p.code}"><summary>
+          <div><div class="plabel">${esc(p.label)}</div><div class="pdesc">${esc(p.desc)}</div></div>
+          <div class="counts">${p.qs.length} quotes, ${new Set(p.qs.map(q=>q.bid)).size} books<br>${c.banker} bankers · ${c.academic} academics · ${c.other} others${miniBar(c)}</div></summary>
+          <div class="qlist">${p.qs.map(quoteHTML).join("") || '<p class="small">No quote with these filters.</p>'}</div></details>`; }).join("")}`;
+    bindImgButtons($("#body"));
+    bindTimeline($("#tlx"), qid => { const q = D.quoteIndex[qid]; const d = $("#p-" + q.position); d.open = true;
+      const el = $("#q-" + qid); el.scrollIntoView({behavior:"smooth", block:"center"}); el.style.background = "var(--hl)"; setTimeout(() => el.style.background = "", 2200); });
+  };
+  const hasModel = !!(t.frame_model && t.frame_model.trim());
+  $("#main").innerHTML = `<p class="small"><a href="#/topics">Topics</a></p><h1>${esc(t.title)}</h1>
+    <p class="lead">${esc(t.question)}</p>
+    <div class="frame" id="frame">${t.frame_light}</div>
+    ${hasModel ? `<p class="toggle"><a href="#" id="tmodel">Show how the model reads this topic</a></p><div class="frame model hidden" id="fmodel">${t.frame_model}</div>` : ""}
+    ${t.summary ? `<h2>What the books say</h2><div style="max-width:860px">${t.summary}</div>` : ""}
+    ${filterBar(render)}<div id="body"></div>`;
+  if(hasModel) $("#tmodel").onclick = e => { e.preventDefault(); $("#fmodel").classList.toggle("hidden"); };
+  render();
+}
+function pageSchools(){
+  setNav("#/schools");
+  const S = D.schools;
+  $("#main").innerHTML = `<h1>Schools of thought</h1><p class="lead">${S.lead}</p>
+    ${S.eras.map(e => `<div class="era"><h3>${esc(e.title)} <span class="muted" style="font-size:15px">${esc(e.span)}</span></h3>${e.html}
+      ${(e.qids||[]).length ? `<div class="qlist" style="padding:0">${e.qids.map(id => D.quoteIndex[id] ? quoteHTML(D.quoteIndex[id]) : "").join("")}</div>` : ""}</div>`).join("")}
+    ${S.after || ""}`;
+  bindImgButtons($("#main"));
+}
+function pageTimeline(){
+  setNav("#/timeline");
+  const render = () => {
+    const qs = D.quotes.filter(passes);
+    const rows = D.topics.map(t => ({code:t.id, label:t.title, short:t.short || t.title}));
+    $("#body").innerHTML = `<div class="tl" id="tlx">${timeline(rows, qs, {key:"topic"})}</div>
+      <h2>Quotes by decade</h2>${decadeTable(qs)}`;
+    bindTimeline($("#tlx"), qid => { const q = D.quoteIndex[qid]; location.hash = "#/topic/" + q.topic; setTimeout(() => { const d = $("#p-" + q.position); if(d){ d.open = true; $("#q-" + qid)?.scrollIntoView({block:"center"}); } }, 50); });
+  };
+  $("#main").innerHTML = `<h1>Timeline</h1><p class="lead">Every quote on the site by year and topic. Dashed lines mark events that changed banking.</p>${filterBar(render)}<div id="body"></div>`;
+  render();
+}
+function decadeTable(qs){
+  const dec = {}; qs.forEach(q => { const y = book(q.bid).year; if(!y) return; const d = Math.floor(y/10)*10; (dec[d] ||= {banker:0,academic:0,other:0,books:new Set()}); dec[d][atClass(book(q.bid).atype)]++; dec[d].books.add(q.bid); });
+  return `<table class="lib"><tr><th>Decade</th><th>Books</th><th>Quotes by bankers</th><th>by academics</th><th>by others</th></tr>${
+    Object.keys(dec).sort().map(d => `<tr><td>${d}s</td><td>${dec[d].books.size}</td><td>${dec[d].banker}</td><td>${dec[d].academic}</td><td>${dec[d].other}</td></tr>`).join("")}</table>`;
+}
+function pageLibrary(){
+  setNav("#/library");
+  const nq = {}; D.quotes.forEach(q => nq[q.bid] = (nq[q.bid] || 0) + 1);
+  let rows = D.books.filter(b => nq[b.bid]).map(b => ({...b, n: nq[b.bid]}));
+  let sortK = "year", dir = 1;
+  const render = () => {
+    const r = rows.filter(b => (F.who === "all" || (F.who === "other" ? atClass(b.atype) === "other" : b.atype === F.who))
+        && (!F.from || (b.year||0) >= F.from) && (!F.to || (b.year||9999) <= F.to)
+        && (!F.text || (b.author + " " + b.title + " " + (b.note||"")).toLowerCase().includes(F.text.toLowerCase())))
+      .sort((a, b) => ((a[sortK] ?? "") > (b[sortK] ?? "") ? 1 : -1) * dir);
+    $("#body").innerHTML = `<p class="small">${r.length} books.</p><table class="lib"><tr>
+      <th data-k="year">Year</th><th data-k="author">Author</th><th data-k="title">Title</th><th data-k="atype">Author was</th><th data-k="btype">Kind of book</th><th data-k="n">Quotes</th></tr>
+      ${r.map(b => `<tr><td>${b.year||"n.d."}</td><td>${esc(b.author)}</td><td><i>${esc(b.title)}</i>${b.note ? `<div class="small">${esc(b.note)}</div>` : ""}</td><td>${badge(b.atype)}</td><td>${esc(D.meta.btypes[b.btype] || b.btype)}</td><td>${b.n}</td></tr>`).join("")}</table>`;
+    $("#body").querySelectorAll("th[data-k]").forEach(th => th.onclick = () => { const k = th.dataset.k; dir = sortK === k ? -dir : 1; sortK = k; render(); });
+  };
+  $("#main").innerHTML = `<h1>The books</h1><p class="lead">Every book quoted on the site, with what we know about its author.</p>${filterBar(render)}<div id="body"></div>`;
+  render();
+}
+function pageMethod(){ setNav("#/method"); $("#main").innerHTML = `<h1>How this was built</h1>${D.method}`; }
+
+function route(){
+  const h = location.hash || "#/"; window.scrollTo(0, 0);
+  const m = h.match(/^#\/topic\/([\w-]+)/);
+  if(m) return pageTopic(m[1]);
+  ({"#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
+}
+function start(){
+  D.bookIndex = Object.fromEntries(D.books.map(b => [b.bid, b]));
+  D.quoteIndex = Object.fromEntries(D.quotes.map(q => [q.qid, q]));
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+  addEventListener("hashchange", route); route();
+}
+tryStored().then(ok => { if(ok) start(); });
+</script>
+</body>
+</html>
