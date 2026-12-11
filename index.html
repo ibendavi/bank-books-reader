@@ -172,7 +172,7 @@ async function openPage(qid){
   box.innerHTML = `<div class="bar2"><b style="flex:1">${cite(q)}</b>
      <button class="btn ghost" id="mcrop">Passage</button><button class="btn ghost" id="mfull">Whole page</button>
      <button class="btn" id="mclose">Close</button></div><div id="mimg" class="muted">Loading the page...</div>
-     <p class="small">The highlighted passage is the quote. Scans of the original book; the page number above is the printed page where it could be read, otherwise the page of the scan.</p>`;
+     <p class="small">The passage framed in red is the quote. Scans of the original book; the page number above is the printed page where it could be read, otherwise the page of the scan.</p>`;
   $("#modal").style.display = "flex";
   const show = async which => { const url = await imgURL(q.img + (which === "full" ? "_page" : "_crop"));
     $("#mimg").innerHTML = `<img src="${url}" alt="Page from ${esc(b.title)}">`; };
