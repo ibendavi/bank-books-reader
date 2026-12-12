@@ -176,7 +176,7 @@ function quoteHTML(q, cur){
   const b = book(q.bid), here = cur || q.position;
   const also = (q.labels || []).filter(c => c !== here);
   return `<div class="q" id="q-${here}-${q.qid}">
-    <div class="who">${badge(b.atype)} ${cite(q)}${b.btype && !["M","T"].includes(b.btype) ? ` <span class="pill">${esc(D.meta.btypes[b.btype] || "")}</span>` : ""}${q.checked ? ' <span class="pill" title="Checked by hand at its line in the book">checked</span>' : ""}${q.k < 2 ? ' <span class="pill" title="A weaker or less direct statement">weaker</span>' : ""}</div>
+    <div class="who">${badge(b.atype)} ${cite(q)}${b.btype && !["M","T"].includes(b.btype) ? ` <span class="pill">${esc(D.meta.btypes[b.btype] || "")}</span>` : ""}${q.checked ? ' <span class="pill" title="Checked by hand at its line in the book">checked</span>' : ""}${q.k < 2 ? ' <span class="pill" title="A weaker or less direct statement">weaker</span>' : ""}${q.longs ? ' <span class="pill" title="Printed with the long s, which the scan read as f; the text here puts the s back. The scan shows the original.">long s restored</span>' : ""}</div>
     <blockquote>${esc(q.text)}</blockquote>
     <div class="para">${esc(q.gist)}</div>
     ${also.length ? `<div class="also">Also about: ${also.map(posLink).join(" ")}</div>` : ""}
@@ -293,7 +293,7 @@ function bindTimeline(root, onclick){
 
 // ---------- pages ----------
 function setNav(cur){
-  const items = [["#/","Overview"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/map","Map of ideas"],["#/library","The books"],["#/method","How this was built"]];
+  const items = [["#/","Overview"],["#/recipe","The recipe"],["#/risks","Risks"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/library","The books"],["#/map","Map of ideas"],["#/method","How this was built"]];
   $("#nav").innerHTML = items.map(([h, t]) => `<a href="${h}" class="${cur === h ? "on" : ""}">${t}</a>`).join("");
 }
 function countBy(qs){
@@ -470,13 +470,152 @@ function pageMap(){
     ${filterBar(render)}<div id="body"></div>`;
   F.weak = F.weak; render();
 }
+// ---------- the recipe and the risks (third reading) ----------
+const LEV = ["L_DEPOSITS","L_DEP_RATE","L_BORROW","L_CAPITAL","L_ISSUE","L_RETAIN","L_DIVIDEND","L_BUYBACK","L_LEND","L_LOAN_RATE","L_SELECT","L_SECURITIES","L_RESERVES","L_MATURITY","L_HEDGE","L_ACCOUNTING","L_COSTS","L_FEES","L_MERGE"];
+const LEVG = {L_DEPOSITS:"Funding",L_DEP_RATE:"Funding",L_BORROW:"Funding",L_CAPITAL:"Capital and payout",L_ISSUE:"Capital and payout",L_RETAIN:"Capital and payout",L_DIVIDEND:"Capital and payout",L_BUYBACK:"Capital and payout",L_LEND:"Assets",L_LOAN_RATE:"Assets",L_SELECT:"Assets",L_SECURITIES:"Assets",L_RESERVES:"Assets",L_MATURITY:"Assets",L_HEDGE:"Assets",L_ACCOUNTING:"Other",L_COSTS:"Other",L_FEES:"Other",L_MERGE:"Other"};
+const ENDS = ["E_DIVIDEND","E_PROFIT","E_ROE","E_EPS","E_SHARE_PRICE","E_SPREAD","E_STEADY","E_DEPOSITOR_SAFETY","E_LIQUIDITY","E_CONFIDENCE","E_COMPLY","E_SERVICE","E_SIZE"];
+const ENDG = e => ["E_DIVIDEND","E_PROFIT","E_ROE","E_EPS","E_SHARE_PRICE","E_SPREAD","E_STEADY"].includes(e) ? "own" : (["E_SERVICE","E_SIZE"].includes(e) ? "oth" : "safe");
+const GCOL = {own:"#1f6e8c", safe:"#c2410c", oth:"#8a8a8a"};
+const RISKS = ["R_CREDIT","R_RUN","R_INSOLVENCY","R_FRAUD","R_CONCENTRATION","R_MARKET","R_RATE_INCOME","R_RATE_VALUE","R_IDLE","R_EARNINGS_SWING","R_DILUTION","R_SHARE_PRICE","R_REGULATORY","R_COMPETITION","R_INFLATION"];
+const MOTS = ["M_OWNERS_RETURN","M_SURVIVAL","M_DUTY","M_RULES","M_REPUTATION","M_GROWTH","M_CUSTOMER"];
+const MCOL = {M_OWNERS_RETURN:"#1f6e8c",M_SURVIVAL:"#c2410c",M_DUTY:"#3a8d5d",M_RULES:"#7a5c99",M_REPUTATION:"#d9a21b",M_GROWTH:"#555555",M_CUSTOMER:"#5fb3c9"};
+const SCOL = {guard:"#444444", accept:"#d9a21b", dismiss:"#c8c8c8"};
+const WCOL = {depositors:"#7a5c99", owners:"#1f6e8c", bank:"#9a9a9a", public:"#3a8d5d"};
+const RL = c => (D.rlab && D.rlab[c]) || c;
+const RE = {era: -1};
+function eraButtons(cur){ return `<div class="eras small" style="margin:8px 0">${[["All periods", -1], ...ERAS.map((e, i) => [e[2], i])].map(([l, i]) => `<button class="btn ghost ${cur === i ? "on" : ""}" data-rera="${i}">${l}</button>`).join("")}</div>`; }
+function stackBar(parts, cols, w = 160, h = 12){   // parts: [[key, n]]
+  const n = parts.reduce((a, p) => a + p[1], 0) || 1; let x = 0, s = `<svg width="${w}" height="${h}" style="vertical-align:middle">`;
+  parts.forEach(([k, v]) => { const ww = v / n * w; if(ww > 0) s += `<rect x="${x}" y="0" width="${Math.max(ww - 1.5, 0.5)}" height="${h}" rx="2" fill="${cols[k]}"><title>${esc(RL(k))}: ${v} (${Math.round(100 * v / n)}%)</title></rect>`; x += ww; });
+  return s + `</svg>`;
+}
+function legendRow(keys, cols){ return `<span class="legend">${keys.map(k => `<span><i style="background:${cols[k]};border-radius:2px"></i>${esc(RL(k))}</span>`).join("")}</span>`; }
+function showQuotes(el, title, qs){
+  qs = qs.slice().sort((a, b) => (book(a.bid).year || 0) - (book(b.bid).year || 0));
+  el.innerHTML = `<h3 style="margin-top:18px">${title} <span class="muted" style="font-size:15px">(${pl(qs.length, "quote")}${qs.length > 80 ? ", the first 80 shown" : ""})</span></h3>
+    <div class="qlist" style="padding:0">${qs.slice(0, 80).map(q => quoteHTML(q)).join("") || '<p class="small">None with these filters.</p>'}</div>`;
+  bindImgButtons(el); el.scrollIntoView({behavior:"smooth", block:"start"});
+}
+function flowSVG(qs){
+  const cnt = {}, lt = {}, et = {};
+  qs.forEach(q => (q.steps || []).forEach(([l, e]) => { const k = l + "|" + e; cnt[k] = (cnt[k] || 0) + 1; lt[l] = (lt[l] || 0) + 1; et[e] = (et[e] || 0) + 1; }));
+  const ls = LEV.filter(l => lt[l]), es = ENDS.filter(e => et[e]);
+  const W = Math.max(720, Math.min(990, ($("#main").clientWidth || 1000) - 70)), H = 600, gap = 7, x0 = 220, x1 = W - 250;
+  const tot = Object.values(lt).reduce((a, b) => a + b, 0) || 1;
+  const sc = Math.min((H - 20 - gap * (ls.length - 1)) / tot, (H - 20 - gap * (es.length - 1)) / tot);
+  const ly = {}, ey = {}; let y = 10;
+  const slot = n => Math.max(n * sc, 15) + gap;          // room for the label of a small node
+  ls.forEach(l => { ly[l] = y + (slot(lt[l]) - gap - lt[l] * sc) / 2; y += slot(lt[l]); });
+  const hl = y - gap; y = 10 + Math.max(0, (hl - 10 - es.reduce((a, e) => a + slot(et[e]), 0) + gap) / 2);
+  es.forEach(e => { ey[e] = y + (slot(et[e]) - gap - et[e] * sc) / 2; y += slot(et[e]); });
+  const Hs = Math.max(hl, y - gap) + 10;
+  const lo = {...ly}, eo = {...ey};
+  let links = "", nodes = "";
+  ls.forEach(l => es.forEach(e => { const c = cnt[l + "|" + e]; if(!c) return; const w = c * sc;
+    const ya = lo[l] + w / 2, yb = eo[e] + w / 2; lo[l] += w; eo[e] += w; const m = (x0 + 10 + x1) / 2;
+    links += `<path d="M${x0 + 10},${ya} C${m},${ya} ${m},${yb} ${x1},${yb}" fill="none" stroke="${GCOL[ENDG(e)]}" stroke-opacity="0.32" stroke-width="${Math.max(w, 0.7)}" data-l="${l}" data-e="${e}" data-n="${c}" style="cursor:pointer"/>`; }));
+  ls.forEach(l => nodes += `<rect x="${x0}" y="${ly[l]}" width="10" height="${Math.max(lt[l] * sc, 1.5)}" fill="#333" data-l="${l}" style="cursor:pointer"/><text x="${x0 - 8}" y="${ly[l] + lt[l] * sc / 2 + 4}" text-anchor="end" font-size="12.5" data-l="${l}" style="cursor:pointer">${esc(RL(l))} <tspan fill="#888">${lt[l]}</tspan></text>`);
+  es.forEach(e => nodes += `<rect x="${x1}" y="${ey[e]}" width="10" height="${Math.max(et[e] * sc, 1.5)}" fill="${GCOL[ENDG(e)]}" data-e="${e}" style="cursor:pointer"/><text x="${x1 + 16}" y="${ey[e] + et[e] * sc / 2 + 4}" font-size="12.5" data-e="${e}" style="cursor:pointer">${esc(RL(e))} <tspan fill="#888">${et[e]}</tspan></text>`);
+  return `<svg width="${W}" height="${Hs}" role="img" aria-label="What bankers do, and what for"><text x="${x0 + 5}" y="8" font-size="11" fill="#888" text-anchor="middle"></text>${links}${nodes}</svg>`;
+}
+function bindFlow(root, qs, out){
+  const tip = $("#tip");
+  root.querySelectorAll("path[data-l]").forEach(p => {
+    p.onmouseenter = () => { p.setAttribute("stroke-opacity", "0.7"); tip.innerHTML = `${esc(RL(p.dataset.l))} → ${esc(RL(p.dataset.e))}<br>${pl(+p.dataset.n, "quote")}. Click to read them.`; tip.style.display = "block"; };
+    p.onmousemove = e => { tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + "px"; tip.style.top = (e.clientY + 14) + "px"; };
+    p.onmouseleave = () => { p.setAttribute("stroke-opacity", "0.32"); tip.style.display = "none"; };
+    p.onclick = () => { tip.style.display = "none"; showQuotes(out, `${esc(RL(p.dataset.l))} → ${esc(RL(p.dataset.e))}`, qs.filter(q => (q.steps || []).some(s => s[0] === p.dataset.l && s[1] === p.dataset.e))); };
+  });
+  root.querySelectorAll("rect[data-l],text[data-l]").forEach(n => n.onclick = () => showQuotes(out, `${esc(RL(n.dataset.l))}, for any purpose`, qs.filter(q => (q.steps || []).some(s => s[0] === n.dataset.l))));
+  root.querySelectorAll("rect[data-e],text[data-e]").forEach(n => n.onclick = () => showQuotes(out, `Anything done for: ${esc(RL(n.dataset.e))}`, qs.filter(q => (q.steps || []).some(s => s[1] === n.dataset.e))));
+}
+function narrative(R){
+  return (R.steps || []).map((s, i) => `<div class="era"><h3>${esc(s.h)}</h3>${s.html}
+    ${(s.qids || []).length ? `<div class="qlist" style="padding:0">${s.qids.map(id => D.quoteIndex[id] ? quoteHTML(D.quoteIndex[id]) : "").join("")}</div>` : ""}</div>`).join("");
+}
+function pageRecipe(){
+  setNav("#/recipe");
+  const R = D.recipe || {};
+  const render = () => {
+    const all = D.quotes.filter(passes), qs = all.filter(q => RE.era < 0 || eraOf(book(q.bid).year) === RE.era);
+    const nstep = qs.filter(q => (q.steps || []).length).length;
+    // motives by period
+    const mrows = ERAS.map((e, i) => { const g = all.filter(q => eraOf(book(q.bid).year) === i && q.motive);
+      return `<tr><td class="lab">${e[2]}</td><td>${stackBar(MOTS.map(m => [m, g.filter(q => q.motive === m).length]), MCOL, 420, 16)}</td><td class="small">${g.length}</td></tr>`; }).join("");
+    const who = w => all.filter(q => (w === "other" ? atClass(book(q.bid).atype) === "other" : book(q.bid).atype === w) && q.motive && (book(q.bid).year || 0) >= 1958);
+    const wrows = [["banker","Bankers"],["academic","Academics"],["other","Others"]].map(([w, l]) => { const g = who(w);
+      return `<tr><td class="lab">${l}</td><td>${stackBar(MOTS.map(m => [m, g.filter(q => q.motive === m).length]), MCOL, 420, 16)}</td><td class="small">${g.length}</td></tr>`; }).join("");
+    $("#body").innerHTML = `${eraButtons(RE.era)}
+      <p class="small">${nstep} quotes state at least one step (an action and what it is for); a quote can state several. Left: what the banker does. Right: what it is for, in <span style="color:${GCOL.own}">blue</span> the owners' results, in <span style="color:${GCOL.safe}">red</span> safety and liquidity, in gray service and size. Line width is the number of quotes. Hover a line for its count; click a line, an action or a purpose to read the quotes.</p>
+      <div class="tl" id="flow">${flowSVG(qs)}</div><div id="flowq"></div>
+      <h2>Why they act: the motive, period by period</h2>
+      <p class="small">For each quote that gives a reason for what the banker does, the reason, as a share of the period's quotes with a reason. Hover a segment for its count.</p>
+      ${legendRow(MOTS, MCOL)}<table class="heat" style="margin-top:8px">${mrows}</table>
+      <h3>Bankers, academics and others, quotes from 1958 on</h3><table class="heat">${wrows}</table>`;
+    $("#body").querySelectorAll("[data-rera]").forEach(b => b.onclick = () => { RE.era = +b.dataset.rera; render(); });
+    bindFlow($("#flow"), qs, $("#flowq"));
+  };
+  $("#main").innerHTML = `<h1>The recipe</h1><p class="lead">${R.lead || ""}</p>${narrative(R)}
+    <h2>The recipe as a diagram: what bankers do, and what for</h2>${filterBar(render)}<div id="body"></div>${R.after || ""}`;
+  bindImgButtons($("#main")); render();
+}
+function smallLine(f, L){
+  const w = 230, h = 120, l = 34, r = 8, t = 18, b = 22;
+  const vals = [...f.all, ...(f.banker || []), ...(f.academic || [])].filter(v => v != null), mx = Math.max(...vals, 0.01) * 1.1;
+  const X = i => l + i * (w - l - r) / 5, Y = v => t + (1 - v / mx) * (h - t - b);
+  const line = (arr, col, dash, wd) => { let p = "", pen = false; arr.forEach((v, i) => { if(v == null){ pen = false; return; } p += (pen ? "L" : "M") + X(i) + "," + Y(v); pen = true; });
+    return `<path d="${p}" fill="none" stroke="${col}" stroke-width="${wd}" ${dash ? 'stroke-dasharray="4,3"' : ""}/>` + arr.map((v, i) => v == null ? "" : `<circle cx="${X(i)}" cy="${Y(v)}" r="${wd + 1}" fill="${col}"><title>${ERAS[i][2]}: ${v.toFixed(2)} per 10,000 words</title></circle>`).join(""); };
+  return `<div class="card" style="padding:8px"><div style="font-size:13px;font-weight:600;height:34px">${esc(f.label)}</div><svg width="${w}" height="${h}">
+    <line x1="${l}" x2="${w - r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#ccc"/><text x="${l - 4}" y="${t + 4}" font-size="10" text-anchor="end" fill="#666">${(mx / 1.1).toFixed(mx > 5 ? 0 : 1)}</text><text x="${l - 4}" y="${Y(0) + 3}" font-size="10" text-anchor="end" fill="#666">0</text>
+    ${["-1862","-1913","-1933","-1957","-1979","1980-"].map((s, i) => `<text x="${X(i)}" y="${h - 6}" font-size="9.5" text-anchor="middle" fill="#666">${s}</text>`).join("")}
+    ${L.banker ? line(f.banker, "var(--banker)", false, 1.2) : ""}${L.academic ? line(f.academic, "var(--academic)", false, 1.2) : ""}${line(f.all, "#191919", false, 2)}</svg></div>`;
+}
+function pageRisks(){
+  setNav("#/risks");
+  const R = D.risks || {}, X = D.lex;
+  const render = () => {
+    const qs = D.quotes.filter(passes);
+    const eraN = ERAS.map((e, i) => qs.filter(q => eraOf(book(q.bid).year) === i).length);
+    const has = (q, r) => (q.risks || []).some(x => x[0] === r);
+    const share = RISKS.map(r => ERAS.map((e, i) => eraN[i] ? qs.filter(q => has(q, r) && eraOf(book(q.bid).year) === i).length / eraN[i] : 0));
+    const mx = Math.max(...share.flat()) || 1;
+    const rows = RISKS.map((r, k) => { const ms = qs.flatMap(q => (q.risks || []).filter(x => x[0] === r));
+      return `<tr><td class="lab"><a href="#" data-risk="${r}">${esc(RL(r))}</a></td>${share[k].map((v, i) => `<td data-risk="${r}" data-e="${i}" style="cursor:pointer;background:rgba(194,65,12,${(0.05 + 0.9 * v / mx).toFixed(2)});color:${v / mx > 0.55 ? "#fff" : "#222"}" title="${(100 * v).toFixed(1)}% of the quotes of ${ERAS[i][2]}">${v ? (100 * v).toFixed(1) : ""}</td>`).join("")}
+        <td style="width:auto;padding-left:10px">${stackBar(["guard","accept","dismiss"].map(s => [s, ms.filter(x => x[1] === s).length]), SCOL, 120, 12)}</td>
+        <td style="width:auto;padding-left:6px">${stackBar(["depositors","owners","bank","public"].map(s => [s, ms.filter(x => x[2] === s).length]), WCOL, 120, 12)}</td><td class="small" style="width:auto">${ms.length}</td></tr>`; }).join("");
+    const wrows = ERAS.map((e, i) => { const ms = qs.filter(q => eraOf(book(q.bid).year) === i).flatMap(q => q.risks || []);
+      return `<tr><td class="lab">${e[2]}</td><td>${stackBar(["depositors","owners","bank","public"].map(s => [s, ms.filter(x => x[2] === s).length]), WCOL, 420, 16)}</td><td class="small">${ms.length}</td></tr>`; }).join("");
+    $("#body").innerHTML = `<h2>Which risks the quotes name, period by period</h2>
+      <p class="small">Each cell is the share of the period's quotes (percent) that name the risk; darker is more common, on one scale for the whole table. The bars on the right are over all periods: how the quotes treat the risk (${legendRow(["guard","accept","dismiss"], SCOL)}) and whose loss they have in mind (${legendRow(["depositors","owners","bank","public"], WCOL)}). Click a risk or a cell to read the quotes.</p>
+      <table class="heat"><tr><td class="lab"></td>${ERAS.map((e, i) => `<td class="small"><b>${e[2]}</b><br>${eraN[i]}</td>`).join("")}<td class="small" style="width:auto">How treated</td><td class="small" style="width:auto">Whose loss</td><td class="small" style="width:auto">Mentions</td></tr>${rows}</table>
+      <div id="riskq"></div>
+      <h2>Whose loss, period by period</h2><p class="small">All risk mentions of each period, by whose loss the quote has in mind.</p>
+      ${legendRow(["depositors","owners","bank","public"], WCOL)}<table class="heat" style="margin-top:8px">${wrows}</table>`;
+    $("#body").querySelectorAll("[data-risk]").forEach(c => c.onclick = e => { e.preventDefault(); const r = c.dataset.risk, i = c.dataset.e;
+      showQuotes($("#riskq"), esc(RL(r)) + (i != null ? `, ${ERAS[+i][2]}` : ""), qs.filter(q => has(q, r) && (i == null || eraOf(book(q.bid).year) === +i))); });
+  };
+  const fam = g => X ? X.fams.filter(f => f.group === g) : [];
+  const yard = X ? (() => { const fs = fam("owners"); const cols = {dividend:"#1f6e8c", rate_on_capital:"#5fb3c9", eps:"#d9a21b", share_value:"#7a5c99", present_value:"#c2410c"};
+      D.rlab = {...D.rlab, ...Object.fromEntries(fs.map(f => [f.id, f.label]))};
+      return `${legendRow(fs.map(f => f.id), cols)}<table class="heat" style="margin-top:8px">${ERAS.map((e, i) => `<tr><td class="lab">${e[2]}</td><td>${stackBar(fs.map(f => [f.id, f.all[i]]), cols, 420, 16)}</td><td class="small">${X.n[i]} books</td></tr>`).join("")}</table>`; })() : "";
+  $("#main").innerHTML = `<h1>Risks: what bankers worry about, and what they do not</h1><p class="lead">${R.lead || ""}</p>${narrative(R)}
+    ${filterBar(render)}<div id="body"></div>
+    ${X ? `<h2>The words of risk in the full texts</h2>
+    <p class="small">${R.lexnote || ""}</p>
+    <p class="legend"><span><i style="background:#191919"></i>all books</span><span><i style="background:var(--banker)"></i>books by bankers</span><span><i style="background:var(--academic)"></i>books by academics</span></p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(246px,1fr))">${fam("risks").map(f => smallLine(f, {banker:1, academic:1})).join("")}</div>
+    <h2>The owners' yardstick in the full texts</h2>
+    <p class="small">Of the words that name what the owners get, the share of each, period by period (uses per 10,000 words, averaged over books, then shared out). Hover a segment for its value.</p>${yard}
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(246px,1fr));margin-top:12px">${[...fam("owners"), ...fam("aims")].map(f => smallLine(f, {banker:1, academic:1})).join("")}</div>` : ""}`;
+  bindImgButtons($("#main")); render();
+}
 function pageMethod(){ setNav("#/method"); $("#main").innerHTML = `<h1>How this was built</h1>${D.method}`; }
 
 function route(){
   const h = location.hash || "#/"; window.scrollTo(0, 0);
   const m = h.match(/^#\/topic\/([\w-]+)(?:\/(\w+))?/);
   if(m) return pageTopic(m[1], m[2]);
-  ({"#/map":pageMap, "#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
+  ({"#/recipe":pageRecipe, "#/risks":pageRisks, "#/map":pageMap, "#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
 }
 function start(){
   D.bookIndex = Object.fromEntries(D.books.map(b => [b.bid, b]));
