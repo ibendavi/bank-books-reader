@@ -549,7 +549,7 @@ function howToRead(qs, nstep){
     </ul>${ex}</div>`;
 }
 function narrative(R){
-  return (R.steps || []).map((s, i) => `<div class="era"><h3>${esc(s.h)}</h3>${s.html}
+  return (R.steps || []).map((s, i) => `<div class="era"><h3 style="font-weight:bold">${esc(s.h)}</h3>${s.html}
     ${(s.qids || []).length ? `<div class="qlist" style="padding:0">${s.qids.map(id => D.quoteIndex[id] ? quoteHTML(D.quoteIndex[id]) : "").join("")}</div>` : ""}</div>`).join("");
 }
 function pageRecipe(){
