@@ -83,11 +83,18 @@ svg a text:hover{fill:var(--accent);text-decoration:underline}
 .mapside .plist div.on{background:#fde7e7}
 .eras button{margin:0 4px 4px 0}
 .eras button.on{background:var(--accent);color:#fff}
+table.res{border-collapse:collapse;font-size:13.5px;background:var(--surface);margin:8px 0 6px}
+table.res th,table.res td{border-bottom:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
+table.res th{background:#f2f2f2;font-weight:600}
+table.res td.sig{background:#e3eefb}
 table.heat td{width:46px;height:18px;text-align:center;font-size:11px}
 table.heat td.lab{width:auto;text-align:right;padding-right:8px;font-size:13px;white-space:nowrap}
 .hidden{display:none}
 .muted{color:var(--ink2)}
 .toggle{font-size:13.5px}
+figure.fig{margin:14px 0 18px;max-width:900px}
+figure.fig img{width:100%;height:auto;border:1px solid var(--line);background:#fff;min-height:60px}
+figure.fig figcaption{font-size:13.5px;color:var(--ink2);margin-top:4px}
 </style>
 </head>
 <body>
@@ -149,11 +156,11 @@ $("#lf").addEventListener("submit", async e => {
   try{ await unlock($("#pw").value); start(); }
   catch(err){ $("#err").textContent = "Wrong password."; }
 });
-async function imgURL(id){
+async function imgURL(id, type = "image/jpeg"){
   if(imgCache.has(id)) return imgCache.get(id);
   const r = await fetch("img/" + id + ".bin");
   const plain = await decryptBuf(await r.arrayBuffer());
-  const url = URL.createObjectURL(new Blob([plain], {type:"image/jpeg"}));
+  const url = URL.createObjectURL(new Blob([plain], {type}));
   imgCache.set(id, url); return url;
 }
 
@@ -293,7 +300,7 @@ function bindTimeline(root, onclick){
 
 // ---------- pages ----------
 function setNav(cur){
-  const items = [["#/","Overview"],["#/recipe","The recipe"],["#/risks","Risks"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/library","The books"],["#/map","Map of ideas"],["#/method","How this was built"]];
+  const items = [["#/","Overview"],["#/recipe","The recipe"],["#/risks","Risks"],["#/model","Change and the model"],["#/topics","Topics"],["#/schools","Schools of thought"],["#/timeline","Timeline"],["#/library","The books"],["#/map","Map of ideas"],["#/method","How this was built"]];
   $("#nav").innerHTML = items.map(([h, t]) => `<a href="${h}" class="${cur === h ? "on" : ""}">${t}</a>`).join("");
 }
 function countBy(qs){
@@ -629,12 +636,23 @@ function pageRisks(){
   bindImgButtons($("#main")); render();
 }
 function pageMethod(){ setNav("#/method"); $("#main").innerHTML = `<h1>How this was built</h1>${D.method}`; }
+function pageModel(){
+  setNav("#/model");
+  const M = D.model;
+  if(!M){ $("#main").innerHTML = "<h1>Change and the model</h1><p>Not built yet.</p>"; return; }
+  $("#main").innerHTML = `<h1>${esc(M.title)}</h1><p class="lead">${M.lead}</p>${narrative({steps: M.sections})}`;
+  bindImgButtons($("#main"));
+  $("#main").querySelectorAll("img[data-enc]").forEach(async im => {
+    try{ im.src = await imgURL(im.dataset.enc, "image/png"); }
+    catch(err){ im.replaceWith(Object.assign(document.createElement("p"), {className: "muted", textContent: "(figure not loaded)"})); }
+  });
+}
 
 function route(){
   const h = location.hash || "#/"; window.scrollTo(0, 0);
   const m = h.match(/^#\/topic\/([\w-]+)(?:\/(\w+))?/);
   if(m) return pageTopic(m[1], m[2]);
-  ({"#/recipe":pageRecipe, "#/risks":pageRisks, "#/map":pageMap, "#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
+  ({"#/recipe":pageRecipe, "#/risks":pageRisks, "#/model":pageModel, "#/map":pageMap, "#/":pageHome, "#/topics":pageTopics, "#/schools":pageSchools, "#/timeline":pageTimeline, "#/library":pageLibrary, "#/method":pageMethod}[h] || pageHome)();
 }
 function start(){
   D.bookIndex = Object.fromEntries(D.books.map(b => [b.bid, b]));
