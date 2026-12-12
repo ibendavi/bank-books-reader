@@ -529,6 +529,25 @@ function bindFlow(root, qs, out){
   root.querySelectorAll("rect[data-l],text[data-l]").forEach(n => n.onclick = () => showQuotes(out, `${esc(RL(n.dataset.l))}, for any purpose`, qs.filter(q => (q.steps || []).some(s => s[0] === n.dataset.l))));
   root.querySelectorAll("rect[data-e],text[data-e]").forEach(n => n.onclick = () => showQuotes(out, `Anything done for: ${esc(RL(n.dataset.e))}`, qs.filter(q => (q.steps || []).some(s => s[1] === n.dataset.e))));
 }
+function howToRead(qs, nstep){
+  // a worked example from the view on screen: the action named most often and where its statements go
+  const cnt = {}, lt = {};
+  qs.forEach(q => (q.steps || []).forEach(([l, e]) => { cnt[l + "|" + e] = (cnt[l + "|" + e] || 0) + 1; lt[l] = (lt[l] || 0) + 1; }));
+  const top = Object.keys(lt).sort((a, b) => lt[b] - lt[a])[0];
+  let ex = "";
+  if(top){ const ends = ENDS.map(e => [e, cnt[top + "|" + e] || 0]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    const own = ends.filter(x => ENDG(x[0]) === "own").reduce((a, x) => a + x[1], 0), safe = ends.filter(x => ENDG(x[0]) === "safe").reduce((a, x) => a + x[1], 0);
+    ex = `<p style="margin:6px 0 0"><b>Example, from the view on screen.</b> The action named most often is <i>${esc(RL(top))}</i> (${lt[top]} statements). Its bands go to ${ends.slice(0, 3).map(x => `<i>${esc(RL(x[0]))}</i> (${x[1]})`).join(", ")}${ends.length > 3 ? " and smaller purposes" : ""}. In all, ${own} of its ${lt[top]} statements say it is done for the owners' results (blue) and ${safe} for safety and liquidity (red).</p>`; }
+  return `<div class="frame" style="max-width:none;margin:8px 0 10px;font-size:14.5px">
+    <b>How to read this chart.</b> It is a flow (Sankey) diagram. Each band is a set of quotes that say <i>"the banker does this, in order to get that"</i>.
+    <ul style="margin:6px 0 0 0;padding-left:20px">
+      <li><b>Left column:</b> what the banker does (gather deposits, choose how much capital, lend, hold cash...).</li>
+      <li><b>Right column:</b> what the quote says it is for. <span style="color:${GCOL.own}"><b>Blue</b></span>: the owners' results (dividends, profits, return on capital, earnings per share, share price, spread, steady earnings). <span style="color:${GCOL.safe}"><b>Red</b></span>: safety and liquidity (solvency and the depositors' safety, meeting withdrawals, public confidence, the law and the examiners). <b style="color:#777">Gray</b>: serving customers, size.</li>
+      <li><b>Width</b> of a band and of a bar is the number of statements. The gray number next to each name is that count. A quote can state up to four action-purpose pairs and counts once for each, so the counts add up to more than the ${nstep} quotes behind this view.</li>
+      <li><b>The question the chart answers:</b> follow the bands that leave an action on the left; if most are blue, the books do that thing for the owners; if most are red, for safety. Follow the bands that arrive at a purpose on the right to see which actions serve it.</li>
+      <li><b>Use it:</b> the period buttons change the years; the filters above change the authors (for example, bankers only). Hover a band for its count; click a band, an action or a purpose to list its quotes below the chart.</li>
+    </ul>${ex}</div>`;
+}
 function narrative(R){
   return (R.steps || []).map((s, i) => `<div class="era"><h3>${esc(s.h)}</h3>${s.html}
     ${(s.qids || []).length ? `<div class="qlist" style="padding:0">${s.qids.map(id => D.quoteIndex[id] ? quoteHTML(D.quoteIndex[id]) : "").join("")}</div>` : ""}</div>`).join("");
@@ -546,7 +565,7 @@ function pageRecipe(){
     const wrows = [["banker","Bankers"],["academic","Academics"],["other","Others"]].map(([w, l]) => { const g = who(w);
       return `<tr><td class="lab">${l}</td><td>${stackBar(MOTS.map(m => [m, g.filter(q => q.motive === m).length]), MCOL, 420, 16)}</td><td class="small">${g.length}</td></tr>`; }).join("");
     $("#body").innerHTML = `${eraButtons(RE.era)}
-      <p class="small">${nstep} quotes state at least one step (an action and what it is for); a quote can state several. Left: what the banker does. Right: what it is for, in <span style="color:${GCOL.own}">blue</span> the owners' results, in <span style="color:${GCOL.safe}">red</span> safety and liquidity, in gray service and size. Line width is the number of quotes. Hover a line for its count; click a line, an action or a purpose to read the quotes.</p>
+      ${howToRead(qs, nstep)}
       <div class="tl" id="flow">${flowSVG(qs)}</div><div id="flowq"></div>
       <h2>Why they act: the motive, period by period</h2>
       <p class="small">For each quote that gives a reason for what the banker does, the reason, as a share of the period's quotes with a reason. Hover a segment for its count.</p>
@@ -556,7 +575,7 @@ function pageRecipe(){
     bindFlow($("#flow"), qs, $("#flowq"));
   };
   $("#main").innerHTML = `<h1>The recipe</h1><p class="lead">${R.lead || ""}</p>${narrative(R)}
-    <h2>The recipe as a diagram: what bankers do, and what for</h2>${filterBar(render)}<div id="body"></div>${R.after || ""}`;
+    <h2>The recipe as a flow diagram: what bankers do, and what for</h2>${filterBar(render)}<div id="body"></div>${R.after || ""}`;
   bindImgButtons($("#main")); render();
 }
 function smallLine(f, L){
